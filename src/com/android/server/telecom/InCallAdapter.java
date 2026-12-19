@@ -21,6 +21,7 @@ import android.os.Binder;
 import android.os.Bundle;
 import android.os.ResultReceiver;
 import android.os.UserHandle;
+import android.telecom.CallAudioState;
 import android.telecom.CallEndpoint;
 import android.telecom.Log;
 import android.telecom.PhoneAccountHandle;
@@ -388,7 +389,11 @@ class InCallAdapter extends IInCallAdapter.Stub {
             long token = Binder.clearCallingIdentity();
             try {
                 synchronized (mLock) {
-                    mCallsManager.setAudioRoute(route, bluetoothAddress);
+                    if (route != CallAudioState.ROUTE_ANALOG_DOCK
+                            || mOwnerPackageName.equals(mCallsManager.getDefaultDialerCache()
+                                    .getSystemDialerApplication())) {
+                        mCallsManager.setAudioRoute(route, bluetoothAddress);
+                    }
                 }
             } finally {
                 Binder.restoreCallingIdentity(token);

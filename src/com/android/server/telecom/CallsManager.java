@@ -444,6 +444,7 @@ public class CallsManager extends Call.ListenerBase
     private final InCallController mInCallController;
     private final CallDiagnosticServiceController mCallDiagnosticServiceController;
     private final CallAudioManager mCallAudioManager;
+    private final DockCallRoute mDockCallRoute;
     private final CallRecordingTonePlayer mCallRecordingTonePlayer;
     private RespondViaSmsManager mRespondViaSmsManager;
     private final Ringer mRinger;
@@ -700,6 +701,9 @@ public class CallsManager extends Call.ListenerBase
         mConnectionSvrFocusMgr = connectionServiceFocusManagerFactory.create(mRequester);
         mHeadsetMediaButton = headsetMediaButtonFactory.create(context, this, mLock);
         mTtyManager = new TtyManager(context, mWiredHeadsetManager);
+        mDockCallRoute = audioManager != null && context.getResources().getBoolean(
+                com.android.internal.R.bool.config_enableAnalogDockCallRoute)
+                ? new DockCallRoute(context, this, audioManager) : null;
         mProximitySensorManager = proximitySensorManagerFactory.create(context, this);
         mPhoneStateBroadcaster = new PhoneStateBroadcaster(this);
         mCallLogManager = new CallLogManager(context, phoneAccountRegistrar, mMissedCallNotifier,
@@ -731,6 +735,9 @@ public class CallsManager extends Call.ListenerBase
         mListeners.add(mCallEndpointController);
         mListeners.add(mCallDiagnosticServiceController);
         mListeners.add(mCallAudioManager);
+        if (mDockCallRoute != null) {
+            addListener(mDockCallRoute);
+        }
         mListeners.add(mCallRecordingTonePlayer);
         mListeners.add(missedCallNotifier);
         mListeners.add(mDisconnectedCallNotifier);
@@ -3631,7 +3638,27 @@ public class CallsManager extends Call.ListenerBase
       * speaker phone.
       */
     void setAudioRoute(int route, String bluetoothAddress) {
+        if (route == CallAudioState.ROUTE_ANALOG_DOCK) {
+            if (mDockCallRoute != null) {
+                mDockCallRoute.select();
+            }
+            return;
+        }
+        if (mDockCallRoute != null) {
+            mDockCallRoute.clear();
+        }
         mCallAudioManager.setAudioRoute(route, bluetoothAddress);
+    }
+
+    CallAudioState getSystemDialerAudioState(CallAudioState state) {
+        return mDockCallRoute == null ? state : mDockCallRoute.forDialer(state);
+    }
+
+    void onManualDockRouteChanged() {
+        CallAudioState state = getAudioState();
+        if (state != null) {
+            mInCallController.onCallAudioStateChanged(state, state);
+        }
     }
 
     /**
@@ -3639,6 +3666,9 @@ public class CallsManager extends Call.ListenerBase
       */
     @VisibleForTesting(visibility = VisibleForTesting.Visibility.PACKAGE)
     public void requestCallEndpointChange(CallEndpoint endpoint, ResultReceiver callback) {
+        if (mDockCallRoute != null) {
+            mDockCallRoute.clear();
+        }
         mCallEndpointController.requestCallEndpointChange(endpoint, callback);
     }
 

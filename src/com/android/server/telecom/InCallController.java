@@ -1634,14 +1634,21 @@ public class InCallController extends CallsManagerListenerBase implements
                     newCallAudioState);
             maybeTrackMicrophoneUse(newCallAudioState.isMuted());
             serviceMap.values().forEach(inCallServices -> {
-                for (IInCallService inCallService : inCallServices.values()) {
+                for (Map.Entry<InCallServiceInfo, IInCallService> entry
+                        : inCallServices.entrySet()) {
                     try {
-                        inCallService.onCallAudioStateChanged(newCallAudioState);
+                        entry.getValue().onCallAudioStateChanged(
+                                audioStateForService(entry.getKey(), newCallAudioState));
                     } catch (RemoteException ignored) {
                     }
                 }
             });
         }
+    }
+
+    private CallAudioState audioStateForService(InCallServiceInfo info, CallAudioState state) {
+        return info.getComponentName().equals(mDefaultDialerCache.getSystemDialerComponent())
+                ? mCallsManager.getSystemDialerAudioState(state) : state;
     }
 
     @Override
@@ -2518,7 +2525,8 @@ public class InCallController extends CallsManagerListenerBase implements
             numCallsSent += sendCallToService(call, info, inCallService);
         }
         try {
-            inCallService.onCallAudioStateChanged(mCallsManager.getAudioState());
+            inCallService.onCallAudioStateChanged(
+                    audioStateForService(info, mCallsManager.getAudioState()));
             inCallService.onCanAddCallChanged(mCallsManager.canAddCall());
         } catch (RemoteException ignored) {
         }
