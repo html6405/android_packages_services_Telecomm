@@ -387,10 +387,16 @@ public class CallAudioRouteController implements CallAudioRouteAdapter {
                             handleWiredHeadsetDisconnected();
                             break;
                         case CONNECT_DOCK:
-                            handleDockConnected();
-                            break;
                         case DISCONNECT_DOCK:
-                            handleDockDisconnected();
+                            // Opted-in analog docks are routed explicitly by DockCallRoute.
+                            if (!mContext.getResources().getBoolean(
+                                    com.android.internal.R.bool.config_enableAnalogDockCallRoute)) {
+                                if (msg.what == CONNECT_DOCK) {
+                                    handleDockConnected();
+                                } else {
+                                    handleDockDisconnected();
+                                }
+                            }
                             break;
                         case BLUETOOTH_DEVICE_LIST_CHANGED:
                             break;
