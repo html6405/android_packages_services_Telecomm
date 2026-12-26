@@ -74,9 +74,12 @@ final class DockCallRoute extends CallsManagerListenerBase {
             @Override
             public void onReceive(Context ignored, Intent intent) {
                 synchronized (mCallsManager.getLock()) {
+                    final boolean wasDeskDocked = mDeskDocked;
                     mDeskDocked = isDeskDocked(intent);
                     if (!mDeskDocked) {
                         clear();
+                    } else if (!wasDeskDocked) {
+                        onDockAttached();
                     }
                     notifyDialer();
                 }
@@ -175,6 +178,15 @@ final class DockCallRoute extends CallsManagerListenerBase {
             notifyDialer();
         } else {
             Log.w(this, "Analog dock communication route rejected");
+        }
+    }
+
+    private void onDockAttached() {
+        final CallAudioState state = mCallsManager.getAudioState();
+        if (eligibleCall() != null && mSelectedCall == null && state != null
+                && state.getRoute() == CallAudioState.ROUTE_EARPIECE
+                && (state.getSupportedRouteMask() & CallAudioState.ROUTE_SPEAKER) != 0) {
+            mCallsManager.setAudioRoute(CallAudioState.ROUTE_SPEAKER, null);
         }
     }
 
